@@ -1,0 +1,19 @@
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <style>
+    :root { font: 14px "Segoe UI", sans-serif; color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    body { margin: 20px; background: Canvas; color: CanvasText; }
+    textarea { display: block; box-sizing: border-box; width: 100%; height: 42vh; margin: 8px 0 14px; padding: 10px; resize: vertical; }
+    output { display: block; white-space: pre-wrap; margin-bottom: 12px; overflow-wrap: anywhere; }
+    button { padding: 5px 12px; cursor: pointer; }
+  </style>
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <label for="text">原文</label><textarea id="text"></textarea>
+  <output id="result" aria-live="polite"></output><button id="copy">复制结果</button>
+</body>
+</html>
+

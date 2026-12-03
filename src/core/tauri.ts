@@ -22,7 +22,8 @@ export interface AppEntry {
 export interface ClipboardSnapshot {
   seq: number;
   unchanged?: boolean;
-  kind: 'none' | 'imageFiles' | 'imageBitmap' | 'text';
+  kind: 'none' | 'files' | 'imageFiles' | 'imageBitmap' | 'text';
+  filePaths: string[];
   imagePaths: string[];
   text: string | null;
 }
@@ -127,7 +128,7 @@ export function isTauriRuntime(): boolean {
 
 export async function peekClipboard(sinceSeq?: number): Promise<ClipboardSnapshot> {
   if (!isTauriRuntime()) {
-    return { seq: 0, unchanged: false, kind: 'none', imagePaths: [], text: null };
+    return { seq: 0, unchanged: false, kind: 'none', filePaths: [], imagePaths: [], text: null };
   }
   return invoke<ClipboardSnapshot>('peek_clipboard', { sinceSeq });
 }
@@ -152,6 +153,10 @@ export async function searchEverything(
 export async function checkEverythingStatus(): Promise<boolean> {
   if (!isTauriRuntime()) return false;
   return invoke<boolean>('check_everything_status');
+}
+
+export function pickScreenColor(): Promise<string | null> {
+  return invoke('pick_screen_color');
 }
 
 export async function openLocalPath(path: string, revealInFolder = false): Promise<void> {

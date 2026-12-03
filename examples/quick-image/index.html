@@ -1,0 +1,97 @@
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script></head>
+<body class="work">
+  <div class="compose" inert>
+    <div class="compose-head">
+      <div class="mode-pill" id="mode-pill">
+        <span class="mode-dot" aria-hidden="true"></span>
+        <h1 id="mode">文生图</h1>
+      </div>
+      <button id="settings" type="button" class="ghost-btn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        管理模型
+      </button>
+    </div>
+
+    <div class="field-group prompt-group">
+      <div class="field-head">
+        <label for="prompt">提示词</label>
+        <span class="field-hint">Ctrl + Enter 生成</span>
+      </div>
+      <textarea id="prompt" rows="4" placeholder="描述你想生成的画面、风格、光影与细节…"></textarea>
+    </div>
+
+    <div class="reference-card" id="reference-card">
+      <img id="ref-preview" alt="参考图" hidden>
+      <div class="ref-info">
+        <span class="ref-title" id="ref-title">参考图（可选）</span>
+        <small id="paste-hint">支持 Ctrl+V 粘贴截图或拖入图片</small>
+      </div>
+      <div class="ref-actions">
+        <button id="pick" type="button" class="soft-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+          <span id="pick-label">添加参考图</span>
+        </button>
+        <button id="remove" type="button" class="icon-btn" title="移除参考图" aria-label="移除参考图" hidden>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="params-grid">
+      <label class="field-col grow">
+        <span>模型</span>
+        <select id="model"></select>
+      </label>
+      <label class="field-col size-col">
+        <span>画幅 / 尺寸</span>
+        <select id="size"><option value="">自动</option></select>
+      </label>
+    </div>
+
+    <div class="submit-stack">
+      <button id="setup" type="button" class="setup-banner" hidden></button>
+      <button id="generate" type="button" class="primary generate-btn" title="Ctrl + Enter" disabled>
+        <span class="btn-spinner" aria-hidden="true"></span>
+        <svg class="btn-sparkle" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+        <span id="generate-label">生成图片</span>
+        <kbd>Ctrl+Enter</kbd>
+      </button>
+      <div class="status-row">
+        <p id="status" role="status"></p>
+        <button id="copy-link" type="button" class="soft-btn compact" hidden>复制结果链接</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="output">
+    <div class="output-head">
+      <h2>生成结果</h2>
+      <div id="actions" class="row" hidden>
+        <button id="copy" type="button" class="soft-btn compact">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          复制
+        </button>
+        <button id="save" type="button" class="soft-btn compact">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          另存为
+        </button>
+        <button id="reuse" type="button" class="soft-btn compact">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          继续改图
+        </button>
+      </div>
+    </div>
+    <div class="preview" id="preview">
+      <div id="empty" class="empty-preview">
+        <div class="empty-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        </div>
+        <span class="empty-title">生成的图片将在这里显示</span>
+        <span class="empty-sub">支持文生图与粘贴参考图进行图生图</span>
+      </div>
+      <img id="result" alt="当前生成结果" hidden>
+    </div>
+    <div id="history" aria-label="本次生成记录"></div>
+  </section>
+</body></html>

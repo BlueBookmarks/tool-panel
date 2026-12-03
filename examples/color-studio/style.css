@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light;
+  --paper: #faf9f6; --surface: #fffefa; --ink: #242621; --muted: #65675f; --line: #deded6;
+  font: 13px "Inter", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  color: var(--ink); background: var(--paper);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #212321; --surface: #292c29; --ink: #f0efe8; --muted: #b7baaf; --line: #444840;
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+button, input, select { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+button:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid #6796da; outline-offset: 2px; }
+.toolbar { padding: 10px 16px; display: flex; align-items: center; gap: 7px; border-bottom: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
+form { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; gap: 6px; }
+#primary-chip { width: 19px; height: 19px; border-radius: 4px; box-shadow: inset 0 0 0 1px #8885; }
+#hex { width: 8ch; border: 0; background: transparent; font: 13px Consolas, monospace; }
+.toolbar label, .section-head label { color: var(--muted); font-size: 11px; }
+.action, nav button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(166px, 29%, 250px) 1fr; }
+aside, main { min-width: 0; overflow-y: auto; padding: 14px; }
+aside { border-right: 1px solid var(--line); }
+nav { display: flex; gap: 3px; margin-bottom: 13px; }
+nav button { flex: 1; font-size: 12px; padding: 4px; border-color: transparent; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 17px; }
+h2 { font-size: 13px; }
+h3, .empty { color: var(--muted); font-size: 11px; font-weight: 500; margin: 11px 0 6px; }
+.swatches { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.swatch { aspect-ratio: 1; padding: 0; background: var(--swatch); border: 1px solid #8885; border-radius: 5px; }
+.swatch[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.section-head, .recipe-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.section-head { margin-bottom: 11px; }
+select { font-size: 11px; border-radius: 4px; padding: 3px; background: var(--surface); border: 1px solid var(--line); }
+#schemes { display: grid; gap: 9px; }
+article { display: grid; grid-template-columns: 23% 1fr; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.preview { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 8px 14px; background: var(--bg); color: var(--text); }
+.sample-letter { font: 36px/1 Georgia, serif; letter-spacing: -3px; }
+.sample-button { background: var(--primary); color: var(--on-primary); margin-top: 5px; padding: 2px 9px; border-radius: 4px; font-size: 10px; }
+.preview i { position: absolute; right: 0; inset-block: 0; width: 6px; background: var(--accent); }
+.recipe { padding: 8px 10px; min-width: 0; }
+.copy-all { font-size: 11px; padding: 2px 5px; }
+.roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; gap: 4px; }
+.role { border: 0; padding: 0; text-align: left; color: var(--muted); font-size: 10px; }
+.role i { display: block; height: 17px; background: var(--swatch); border: 1px solid #8884; border-radius: 3px; margin-bottom: 2px; }
+.role code { display: block; font: 10px/1.2 Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; }
+output { min-height: 23px; padding: 3px 15px; color: var(--muted); font-size: 11px; }
+@media (max-width: 550px) {
+  .workspace { display: block; overflow: auto; }
+  aside { border: 0; border-bottom: 1px solid var(--line); max-height: 150px; }
+  .swatches { grid-template-columns: repeat(6, 25px); }
+}

@@ -4475,13 +4475,14 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tools-panel"
-version = "0.1.0"
+version = "0.1.7"
 dependencies = [
  "base64 0.22.1",
  "hex",
  "image",
  "imagequant",
  "oxipng",
+ "percent-encoding",
  "png",
  "reqwest 0.12.28",
  "serde",
@@ -4491,8 +4492,10 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-global-shortcut",
+ "uuid",
  "windows",
  "windows-sys 0.59.0",
+ "winreg",
  "zip",
 ]
 
@@ -5480,6 +5483,7 @@ dependencies = [
  "arbitrary",
  "crc32fast",
  "crossbeam-utils",
+ "flate2",
  "indexmap 2.14.2",
  "memchr",
 ]

@@ -1,8 +1,13 @@
 mod apps;
+#[cfg(windows)]
+mod autostart;
 mod clipboard;
+#[cfg(windows)]
+mod color_picker;
 mod everything;
 mod image_compress;
 mod ocr;
+mod plugins;
 mod translate;
 
 use std::str::FromStr;
@@ -348,7 +353,32 @@ fn update_global_shortcut(app: AppHandle, shortcut: String) -> Result<String, St
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    let autostart = std::env::args_os().any(|arg| arg == autostart::ARG);
+    #[cfg(not(windows))]
+    let autostart = false;
+
+    let mut context = tauri::generate_context!();
+    if autostart {
+        if let Some(main) = context
+            .config_mut()
+            .app
+            .windows
+            .iter_mut()
+            .find(|w| w.label == "main")
+        {
+            // Keep visible=true during WebView2 creation so wry's DragDropController registers
+            // IDropTarget on all child HWNDs; start off-screen and unfocused to avoid flashing.
+            main.center = false;
+            main.x = Some(-32000.0);
+            main.y = Some(-32000.0);
+            main.focus = false;
+        }
+    }
     tauri::Builder::default()
+        .register_uri_scheme_protocol("panelpkg", |ctx, req| {
+            plugins::asset(ctx.app_handle(), req.uri().path())
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -361,7 +391,7 @@ pub fn run() {
                 })
                 .build(),
         )
-        .setup(|app| {
+        .setup(move |app| {
             // Register default Alt+Space shortcut
             let shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Space);
             match app.global_shortcut().register(shortcut) {
@@ -413,6 +443,9 @@ pub fn run() {
             // Remove Win11 native grey hairline border, position at upper-center, and auto-hide on blur
             if let Some(window) = app.get_webview_window("main") {
                 remove_native_window_border(&window);
+                if autostart {
+                    let _ = window.hide();
+                }
                 position_top_center(&window);
                 let win_clone = window.clone();
                 window.on_window_event(move |event| {
@@ -429,6 +462,17 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(windows)]
+            autostart::get_autostart,
+            #[cfg(windows)]
+            autostart::set_autostart,
+            plugins::list_plugins,
+            plugins::edit_plugins,
+            plugins::plugin_html,
+            plugins::read_plugin_input,
+            plugins::download_plugin_image,
+            #[cfg(windows)]
+            color_picker::pick_screen_color,
             set_auto_hide_enabled,
             set_panel_mode,
             hide_panel,
@@ -450,6 +494,6 @@ pub fn run() {
             ocr::recognize_ocr,
             translate::translate_text,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Tools Panel");
 }

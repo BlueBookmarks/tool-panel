@@ -1,0 +1,46 @@
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <header class="toolbar">
+    <form id="primary-form">
+      <i id="primary-chip"></i>
+      <label for="hex">主色</label>
+      <input id="hex" aria-label="主色 HEX" maxlength="9" spellcheck="false" autocomplete="off" value="#B85C45">
+    </form>
+    <button id="pick" class="action" title="在桌面点击取色，Esc 取消">屏幕取色</button>
+    <button id="save">收藏主色</button>
+    <button id="copy-primary" title="复制当前主色">复制主色</button>
+  </header>
+  <div class="workspace">
+    <aside>
+      <nav id="tabs" aria-label="色卡来源">
+        <button data-tab="library" aria-pressed="true">色卡</button>
+        <button data-tab="recent" aria-pressed="false">最近</button>
+        <button data-tab="saved" aria-pressed="false">收藏</button>
+      </nav>
+      <div id="library"></div>
+    </aside>
+    <main>
+      <div class="section-head">
+        <h1>推荐配色</h1>
+        <label>复制格式 <select id="format"><option>HEX</option><option>RGB</option></select></label>
+      </div>
+      <div id="schemes"></div>
+    </main>
+  </div>
+  <output id="notice" role="status"></output>
+  <template id="scheme">
+    <article>
+      <div class="preview"><span class="sample-letter">Aa</span><span class="sample-button">按钮</span><i></i></div>
+      <div class="recipe">
+        <div class="recipe-head"><h2></h2><button class="copy-all">复制整组</button></div>
+        <div class="roles"></div>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

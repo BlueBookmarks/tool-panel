@@ -8,6 +8,7 @@ import {
 } from './core/settings';
 import { updateGlobalShortcut } from './core/tauri';
 import { Launcher } from './shell/Launcher';
+import { PluginProvider } from './plugins/catalog';
 
 export function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
@@ -25,7 +26,7 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <Launcher settings={settings} onUpdateSettings={setSettings} />;
+  return <PluginProvider><Launcher settings={settings} onUpdateSettings={setSettings} /></PluginProvider>;
 }
 
 export default App;

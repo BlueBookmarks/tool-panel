@@ -1,0 +1,112 @@
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<script type="module" src="settings.js"></script></head>
+<body class="settings" inert>
+  <div class="settings-wrap">
+    <header class="settings-header">
+      <div class="settings-title">
+        <h1>服务商与模型</h1>
+        <p id="status" role="status"></p>
+      </div>
+      <button id="save" type="button" class="primary" disabled>保存设置</button>
+    </header>
+
+    <div class="provider-bar">
+      <nav id="providers" aria-label="服务商"></nav>
+      <button id="add-provider" type="button" class="add-provider-btn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        添加服务商
+      </button>
+    </div>
+
+    <div id="no-provider" class="empty-card" hidden>
+      <p>添加 OpenAI 兼容图片生成服务商，即可配置 API 与可用模型。</p>
+    </div>
+
+    <section id="editor" hidden>
+      <section class="settings-card">
+        <div class="card-head">
+          <div>
+            <h2>连接配置</h2>
+            <p class="card-sub">接口密钥仅保存在本地应用存储中</p>
+          </div>
+          <button id="remove-provider" type="button" class="text-action danger-ghost">移除服务商</button>
+        </div>
+        <div class="connection-fields">
+          <label class="field-col">
+            <span>服务商名称</span>
+            <input id="name" placeholder="例如 OpenAI / 硅基流动 / 中转站" autocomplete="off">
+          </label>
+          <div class="field-col">
+            <label class="field-col">
+              <span>API 基础地址</span>
+              <input id="base" type="url" placeholder="https://api.example.com/v1" spellcheck="false">
+            </label>
+            <small id="endpoint"></small>
+          </div>
+          <label class="field-col">
+            <span>API Key</span>
+            <div class="input-with-action">
+              <input id="key" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
+              <button id="toggle-key" type="button" class="input-eye-btn" title="显示密钥" aria-label="显示密钥">
+                <svg class="eye-open" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="eye-closed" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+              </button>
+            </div>
+          </label>
+        </div>
+      </section>
+
+      <section class="settings-card">
+        <div class="card-head">
+          <div>
+            <h2>模型列表</h2>
+            <p class="card-sub">为每个模型设置文生图 / 图生图能力与可选尺寸</p>
+          </div>
+          <div class="row">
+            <button id="discover" type="button" class="soft-btn compact">获取模型列表</button>
+            <button id="add-model" type="button" class="soft-btn compact">手动添加</button>
+          </div>
+        </div>
+        <div id="discovery" hidden></div>
+        <div id="models"></div>
+        <p id="no-model" class="empty-models">还没有模型，可从服务商获取或点击「手动添加」。</p>
+      </section>
+    </section>
+  </div>
+
+  <template id="model-row">
+    <fieldset class="model">
+      <div class="pair">
+        <label class="field-col">
+          <span>模型 ID</span>
+          <input class="model-id mono" spellcheck="false" placeholder="例如 gpt-image-1">
+        </label>
+        <label class="field-col">
+          <span>显示名称</span>
+          <input class="alias" placeholder="可选别名">
+        </label>
+      </div>
+      <div class="row capabilities">
+        <label class="check-chip"><input class="text-mode" type="checkbox"><span>文生图</span></label>
+        <label class="check-chip"><input class="image-mode" type="checkbox"><span>图生图</span></label>
+        <button type="button" class="text-action danger-ghost remove">移除模型</button>
+      </div>
+      <details class="advanced">
+        <summary>
+          <svg class="summary-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          请求参数
+        </summary>
+        <div class="advanced-body">
+          <label class="field-col format" hidden>
+            <span>参考图格式</span>
+            <select><option value="array">数组（image: [...]）</option><option value="string">单个字符串（image: "..."）</option></select>
+          </label>
+          <label class="field-col">
+            <span>可用尺寸</span>
+            <input class="sizes mono" placeholder="可选，空格分隔，例如 1024x1024 1536x1024">
+          </label>
+        </div>
+      </details>
+    </fieldset>
+  </template>
+</body></html>

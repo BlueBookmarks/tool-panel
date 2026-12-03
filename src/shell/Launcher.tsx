@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { message } from '@tauri-apps/plugin-dialog';
 import {
   AppWindow,
   ArrowLeft,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { loadMru, mruKey, recordMru, type MruEntry } from '../core/mru';
 import { matchTools, scoreMatch, type ToolPayload, type ToolPlugin } from '../core/registry';
+import { ToolIcon } from '../core/ToolIcon';
 import type { AppSettings } from '../core/settings';
 import {
   checkEverythingStatus,
@@ -20,6 +22,7 @@ import {
   listApps,
   openLocalPath,
   peekClipboard,
+  pickScreenColor,
   resizePanel,
   searchEverything,
   setPanelMode,
@@ -28,6 +31,10 @@ import {
   type FileSearchItem,
 } from '../core/tauri';
 import { GLOBAL_SEARCH_TOOL_ID, REGISTERED_TOOLS } from '../tools';
+import { SettingsTool } from '../tools/settings/SettingsTool';
+
+import { usePlugins } from '../plugins/catalog';
+import { clipboardInput, pluginTools } from '../plugins/features';
 
 type SearchResultItem =
   | {
@@ -114,7 +121,7 @@ function classifyClipboard(snap: ClipboardSnapshot): ClipboardSuggestion | null 
         seq: snap.seq,
         toolId: 'translate',
         label: '已识别剪贴板文本',
-        payload: { text: trimmed, autoRun: true },
+        payload: { text: trimmed },
       };
     }
   }
@@ -131,12 +138,26 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
     initialInput: string;
     initialPayload?: ToolPayload;
   } | null>(null);
+  const [pluginSettings, setPluginSettings] = useState<{ tab: string; done: () => void } | null>(null);
   const [mru, setMru] = useState<MruEntry[]>(() => loadMru());
   const [apps, setApps] = useState<AppEntry[]>([]);
   const [files, setFiles] = useState<FileSearchItem[]>([]);
   const [everythingAvailable, setEverythingAvailable] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [clipSuggestion, setClipSuggestion] = useState<ClipboardSuggestion | null>(null);
+  const { plugins } = usePlugins();
+  const tools = useMemo(() => [...REGISTERED_TOOLS, ...pluginTools(plugins)], [plugins]);
+  const [snapshot, setSnapshot] = useState<ClipboardSnapshot | null>(null);
+  const suggestions = useMemo(() => {
+    if (!snapshot) return [];
+    const builtin = classifyClipboard(snapshot);
+    const list: ClipboardSuggestion[] = builtin ? [builtin] : [];
+    for (const tool of tools) {
+      const payload = tool.external && clipboardInput(tool.external.feature, snapshot);
+      if (payload) list.push({ toolId: tool.id, seq: snapshot.seq, label: '来自剪贴板', payload });
+    }
+    return list;
+  }, [snapshot, tools]);
+  const clipSuggestion = suggestions[0];
 
   const inputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -157,8 +178,7 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
     try {
       const snap = await peekClipboard();
       if (!snap.seq || snap.seq === consumedClipSeqRef.current) return;
-      const suggestion = classifyClipboard(snap);
-      setClipSuggestion(suggestion);
+      setSnapshot(snap);
     } catch {
       // Ignore outside Tauri
     }
@@ -225,8 +245,8 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
   }, [mru]);
 
   const toolsById = useMemo(
-    () => new Map(REGISTERED_TOOLS.map((t) => [t.id, t])),
-    [],
+    () => new Map(tools.map((t) => [t.id, t])),
+    [tools],
   );
 
   const appsByLowerPath = useMemo(
@@ -250,8 +270,8 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
           ? clipSuggestion.payload
           : undefined;
 
-      if (clipSuggestion) {
-        const suggestedTool = toolsById.get(clipSuggestion.toolId);
+      for (const suggestion of suggestions) {
+        const suggestedTool = toolsById.get(suggestion.toolId);
         if (suggestedTool) {
           const key = mruKey({ kind: 'tool', id: suggestedTool.id });
           seen.add(key);
@@ -259,10 +279,11 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
             kind: 'tool',
             id: `tool:${suggestedTool.id}`,
             tool: suggestedTool,
-            clipboardBadge: clipSuggestion.label,
-            clipboardPayload: clipSuggestion.payload,
-            clipboardSeq: clipSuggestion.seq,
+            clipboardBadge: suggestion.label,
+            clipboardPayload: suggestion.payload,
+            clipboardSeq: suggestion.seq,
           });
+          if (result.length === QUICK_SLOTS) return result;
         }
       }
 
@@ -295,7 +316,7 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
         if (result.length >= QUICK_SLOTS) return result;
       }
 
-      for (const tool of REGISTERED_TOOLS) {
+      for (const tool of tools) {
         const key = mruKey({ kind: 'tool', id: tool.id });
         if (seen.has(key)) continue;
         seen.add(key);
@@ -327,7 +348,7 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
     // Typing in default mode: match both tools and local apps, ranked by score then MRU
     const scored: Array<{ item: SearchResultItem; score: number; rank: number }> = [];
 
-    for (const tool of REGISTERED_TOOLS) {
+    for (const tool of tools) {
       let score = scoreMatch(q, tool.name, [...tool.keywords, tool.subtitle]);
       if (tool.matchInput?.(q)) {
         score = Math.max(score, 98);
@@ -369,14 +390,14 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
     }
 
     return top;
-  }, [globalMode, query, clipSuggestion, mru, toolsById, appsByLowerPath, apps, mruRankMap]);
+  }, [globalMode, query, clipSuggestion, suggestions, tools, mru, toolsById, appsByLowerPath, apps, mruRankMap]);
 
   // Global search mode grouped results (tools + apps + Everything files)
   const globalMatchedTools = useMemo(() => {
     if (!globalMode || !query.trim()) return [];
-    const searchableTools = REGISTERED_TOOLS.filter((t) => t.id !== GLOBAL_SEARCH_TOOL_ID);
+    const searchableTools = tools.filter((t) => t.id !== GLOBAL_SEARCH_TOOL_ID);
     return matchTools(searchableTools, query);
-  }, [globalMode, query]);
+  }, [globalMode, query, tools]);
 
   const globalMatchedApps = useMemo(() => {
     if (!globalMode) return [];
@@ -465,17 +486,17 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
   const dismissClipboardSuggestion = useCallback(() => {
     if (clipSuggestion) {
       consumedClipSeqRef.current = clipSuggestion.seq;
-      setClipSuggestion(null);
+      setSnapshot(null);
     }
   }, [clipSuggestion]);
 
   const openToolById = useCallback((toolId: string, initialInput = '', payload?: ToolPayload) => {
-    const found = REGISTERED_TOOLS.find((t) => t.id === toolId);
+    const found = toolsById.get(toolId);
     if (found && found.component) {
       setMru((prev) => recordMru(prev, { kind: 'tool', id: found.id }));
       setActiveTool({ tool: found, initialInput, initialPayload: payload });
     }
-  }, []);
+  }, [toolsById]);
 
   const activateItem = useCallback(
     async (item: SearchResultItem, revealInFolder = false) => {
@@ -484,10 +505,10 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
 
         if (item.clipboardSeq) {
           consumedClipSeqRef.current = item.clipboardSeq;
-          setClipSuggestion(null);
+          setSnapshot(null);
         } else if (clipSuggestion) {
           consumedClipSeqRef.current = clipSuggestion.seq;
-          setClipSuggestion(null);
+          setSnapshot(null);
         }
 
         if (item.tool.id === GLOBAL_SEARCH_TOOL_ID) {
@@ -500,11 +521,21 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
         }
 
         if (item.tool.component) {
+          if (item.tool.external?.feature.pickColorOnLaunch) {
+            try {
+              const color = await pickScreenColor();
+              if (color) setActiveTool({ tool: item.tool, initialInput: color });
+            } catch (error) {
+              await message(String(error), { title: '屏幕取色失败', kind: 'error' });
+            }
+            return;
+          }
           const passInput = item.tool.matchInput?.(query) ? query : '';
           setActiveTool({
             tool: item.tool,
             initialInput: passInput,
-            initialPayload: item.clipboardPayload,
+            initialPayload: item.clipboardPayload ?? (item.tool.external && !passInput
+              ? suggestions.find(s => s.toolId === item.tool.id)?.payload : undefined),
           });
         }
         return;
@@ -512,15 +543,19 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
 
       if (clipSuggestion) {
         consumedClipSeqRef.current = clipSuggestion.seq;
-        setClipSuggestion(null);
+        setSnapshot(null);
       }
 
       if (item.kind === 'app') {
-        setMru((prev) => recordMru(prev, { kind: 'app', path: item.app.path }));
-        await openLocalPath(item.app.path, false);
+        await hidePanel();
         setQuery('');
         setGlobalMode(false);
-        await hidePanel();
+        try {
+          await openLocalPath(item.app.path, false);
+          setMru((prev) => recordMru(prev, { kind: 'app', path: item.app.path }));
+        } catch (error) {
+          await message(String(error), { title: `无法打开 ${item.app.name}`, kind: 'error' });
+        }
         return;
       }
 
@@ -528,8 +563,19 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
       setQuery('');
       await hidePanel();
     },
-    [query, clipSuggestion],
+    [query, clipSuggestion, suggestions],
   );
+
+  const goBack = useCallback(() => {
+    if (pluginSettings) {
+      setPluginSettings(null);
+      pluginSettings.done();
+      if (activeTool && toolsById.get(activeTool.tool.id)?.external?.plugin.revision === activeTool.tool.external?.plugin.revision) return;
+    }
+    setActiveTool(null);
+    setPinned(false);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  }, [activeTool, pluginSettings, toolsById]);
 
   // Global keyboard handler
   useEffect(() => {
@@ -537,9 +583,7 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
       if (e.key === 'Escape') {
         e.preventDefault();
         if (activeTool) {
-          setActiveTool(null);
-          setPinned(false);
-          setTimeout(() => inputRef.current?.focus(), 0);
+          goBack();
         } else if (query) {
           setQuery('');
         } else if (globalMode) {
@@ -593,11 +637,18 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
     selectedIndex,
     activateItem,
     dismissClipboardSuggestion,
+    goBack,
   ]);
 
   if (activeTool && activeTool.tool.component) {
     const ActiveComponent = activeTool.tool.component;
-    const Icon = activeTool.tool.icon;
+    const heading = pluginSettings ? REGISTERED_TOOLS.find(tool => tool.id === 'settings')! : activeTool.tool;
+    const sharedProps = {
+      settings, onUpdateSettings, onBack: goBack,
+      onRefreshApps: () => refreshApps(true), appCount: apps.length, everythingAvailable,
+    };
+    const external = activeTool.tool.external;
+    const currentRevision = toolsById.get(activeTool.tool.id)?.external?.plugin.revision;
     return (
       <div
         className="w-full h-full flex flex-col overflow-hidden"
@@ -611,19 +662,15 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setActiveTool(null);
-                setPinned(false);
-                setTimeout(() => inputRef.current?.focus(), 0);
-              }}
+              onClick={goBack}
               className="p-1.5 rounded-md transition cursor-pointer hover:opacity-80"
               style={{ background: 'var(--bg-surface)' }}
-              title="返回搜索 (Esc)"
+              title={pluginSettings ? '返回工具 (Esc)' : '返回搜索 (Esc)'}
             >
               <ArrowLeft size={14} />
             </button>
-            <Icon size={15} style={{ color: 'var(--text-secondary)' }} />
-            <span className="text-sm font-medium">{activeTool.tool.name}</span>
+            <ToolIcon icon={heading.icon} size={15} style={{ color: 'var(--text-secondary)' }} />
+            <span className="text-sm font-medium">{heading.name}</span>
           </div>
 
           <div className="flex items-center gap-1">
@@ -643,6 +690,7 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
             <button
               type="button"
               onClick={() => {
+                setPluginSettings(null);
                 setActiveTool(null);
                 setPinned(false);
                 hidePanel();
@@ -656,22 +704,21 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
           </div>
         </header>
 
-        <main className="flex-1 min-h-0">
-          <ActiveComponent
+        <main key={activeTool.tool.id} hidden={!!pluginSettings} className="panel-page-enter flex-1 min-h-0">
+          {(!external || currentRevision === external.plugin.revision) && <ActiveComponent
+            {...sharedProps}
+            external={activeTool.tool.external}
             initialInput={activeTool.initialInput}
             initialPayload={activeTool.initialPayload}
-            settings={settings}
-            onUpdateSettings={onUpdateSettings}
-            onBack={() => {
-              setActiveTool(null);
-              setPinned(false);
-            }}
+            onOpenPluginSettings={external?.plugin.manifest.settingsPage ? () => new Promise<void>((done) => {
+              setPluginSettings({ tab: 'plugin:' + external.plugin.manifest.id, done });
+            }) : undefined}
             onOpenTool={openToolById}
-            onRefreshApps={() => refreshApps(true)}
-            appCount={apps.length}
-            everythingAvailable={everythingAvailable}
-          />
+          />}
         </main>
+        {pluginSettings && <main className="panel-page-enter flex-1 min-h-0">
+          <SettingsTool {...sharedProps} initialInput={pluginSettings.tab} />
+        </main>}
       </div>
     );
   }
@@ -680,7 +727,7 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
 
   return (
     <div
-      className="w-full h-full flex flex-col overflow-hidden"
+      className="panel-page-enter w-full h-full flex flex-col overflow-hidden"
       style={{ background: 'var(--bg-panel)' }}
     >
       {/* Top command input */}
@@ -777,7 +824,6 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
             {quickGridItems.map((item, idx) => {
               const active = idx === selectedIndex;
               if (item.kind === 'tool') {
-                const Icon = item.tool.icon;
                 return (
                   <button
                     key={item.id}
@@ -810,7 +856,7 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
                             : 'var(--border-subtle)',
                       }}
                     >
-                      <Icon size={17} />
+                      <ToolIcon icon={item.tool.icon} size={17} />
                       {item.clipboardBadge && (
                         <span
                           className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border-2"
@@ -908,7 +954,6 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
                     {globalMatchedTools.map((tool) => {
                       const idx = runningIdx++;
                       const active = idx === selectedIndex;
-                      const Icon = tool.icon;
                       return (
                         <button
                           key={tool.id}
@@ -931,7 +976,7 @@ export function Launcher({ settings, onUpdateSettings }: LauncherProps) {
                                 borderColor: 'var(--border-subtle)',
                               }}
                             >
-                              <Icon size={14} />
+                              <ToolIcon icon={tool.icon} size={14} />
                             </div>
                             <div className="min-w-0">
                               <div className="text-sm font-medium truncate">{tool.name}</div>

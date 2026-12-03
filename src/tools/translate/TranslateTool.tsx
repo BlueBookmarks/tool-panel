@@ -24,6 +24,7 @@ export function TranslateTool({
   onOpenTool,
 }: ToolProps) {
   const [source, setSource] = useState(initialPayload?.text ?? initialInput);
+  const [composing, setComposing] = useState(false);
   const [output, setOutput] = useState('');
   const [detectedLang, setDetectedLang] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -36,7 +37,7 @@ export function TranslateTool({
   const debounceTimerRef = useRef<number | null>(null);
   const lastClipSeqRef = useRef<number | undefined>(undefined);
   const suppressClipSyncRef = useRef(false);
-  const skipNextDebounceRef = useRef(Boolean((initialPayload?.text ?? initialInput).trim()));
+  const { triggerMode, delayMs, targetLang, provider } = settings.translate;
 
   const translateConfigRef = useRef(settings.translate);
   translateConfigRef.current = settings.translate;
@@ -56,15 +57,7 @@ export function TranslateTool({
   const executeTranslate = useCallback(async (inputText: string) => {
     const trimmed = inputText.trim();
     const cfg = translateConfigRef.current;
-    if (!trimmed) {
-      requestSeqRef.current += 1;
-      setOutput('');
-      setDetectedLang(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-    if (!isTranslateProviderConfigured(cfg)) {
+    if (!trimmed || !isTranslateProviderConfigured(cfg)) {
       return;
     }
 
@@ -97,44 +90,22 @@ export function TranslateTool({
     }
   }, []);
 
-  // Immediate translation when opened with clipboard payload from Launcher
   useEffect(() => {
-    const incoming = (initialPayload?.text ?? initialInput).trim();
-    if (!incoming) return;
-    skipNextDebounceRef.current = true;
-    setSource(incoming);
-    if (initialPayload?.autoRun && isTranslateProviderConfigured(translateConfigRef.current)) {
-      clearPendingTimer();
-      void executeTranslate(incoming);
-    }
-  }, [initialInput, initialPayload, clearPendingTimer, executeTranslate]);
-
-  // Auto-translate 1 second after source text changes (typing, Ctrl+V paste, or external copy)
-  useEffect(() => {
-    if (skipNextDebounceRef.current) {
-      skipNextDebounceRef.current = false;
-      return;
-    }
-
     clearPendingTimer();
+    requestSeqRef.current += 1;
+    setLoading(false);
+    setError(null);
+    setDetectedLang(null);
+    setOutput('');
     const trimmed = source.trim();
-    if (!trimmed) {
-      requestSeqRef.current += 1;
-      setOutput('');
-      setDetectedLang(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
+    if (!trimmed || !configured || composing || triggerMode === 'manual') return;
 
-    if (!configured) return;
-
-    setWaitingAuto(true);
+    setWaitingAuto(triggerMode === 'delayed');
     debounceTimerRef.current = window.setTimeout(() => {
       debounceTimerRef.current = null;
       setWaitingAuto(false);
       void executeTranslate(trimmed);
-    }, 1000);
+    }, triggerMode === 'delayed' ? delayMs : 0);
 
     return () => {
       if (debounceTimerRef.current !== null) {
@@ -142,20 +113,7 @@ export function TranslateTool({
         debounceTimerRef.current = null;
       }
     };
-  }, [source, configured, clearPendingTimer, executeTranslate]);
-
-  // Re-translate immediately when user switches target language or translation engine
-  const isFirstConfigRef = useRef(true);
-  useEffect(() => {
-    if (isFirstConfigRef.current) {
-      isFirstConfigRef.current = false;
-      return;
-    }
-    const trimmed = sourceRef.current.trim();
-    if (!trimmed || !configured) return;
-    clearPendingTimer();
-    void executeTranslate(trimmed);
-  }, [settings.translate.targetLang, settings.translate.provider, configured, clearPendingTimer, executeTranslate]);
+  }, [source, configured, composing, triggerMode, delayMs, targetLang, provider, clearPendingTimer, executeTranslate]);
 
   // Monitor external clipboard copies while TranslateTool is open (supports pinned side-by-side workflow)
   useEffect(() => {
@@ -247,6 +205,10 @@ export function TranslateTool({
   const openTranslateSettings = () => {
     onOpenTool?.('settings', 'translate');
   };
+
+  const waitMessage = `${delayMs / 1000} 秒后自动翻译`;
+  const inputHint = triggerMode === 'manual' ? '按 Ctrl+Enter 或点击「翻译」'
+    : triggerMode === 'instant' ? '输入后即时翻译' : `停止输入 ${delayMs / 1000} 秒后自动翻译`;
 
   return (
     <div className="flex flex-col h-full">
@@ -348,13 +310,15 @@ export function TranslateTool({
         <textarea
           value={source}
           onChange={(e) => setSource(e.target.value)}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
           onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            if (!e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
               e.preventDefault();
               handleManualTranslate();
             }
           }}
-          placeholder="输入或粘贴文本，停顿 1 秒自动翻译（外部复制也会自动同步）..."
+          placeholder={`输入或粘贴文本，${inputHint}`}
           autoFocus
           className="w-full h-full resize-none rounded-lg border p-3 text-sm leading-6 outline-none"
           style={{
@@ -417,7 +381,7 @@ export function TranslateTool({
                 {loading
                   ? '正在翻译...'
                   : waitingAuto
-                    ? '1 秒后自动翻译...'
+                    ? waitMessage
                     : '译文将显示在这里（中文→英文，其余语言→中文）'}
               </span>
             )}
@@ -429,7 +393,7 @@ export function TranslateTool({
                 {loading
                   ? '翻译中...'
                   : waitingAuto
-                    ? '1 秒后自动翻译...'
+                    ? waitMessage
                     : detectedLang
                       ? `识别源语言: ${detectedLang}`
                       : ''}

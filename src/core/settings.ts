@@ -3,6 +3,8 @@ export type TranslateProvider = 'volcengine' | 'llm';
 export type OcrProvider = 'local' | 'llm';
 
 export interface TranslateSettings {
+  triggerMode: 'instant' | 'manual' | 'delayed';
+  delayMs: number;
   provider: TranslateProvider;
   apiBaseUrl: string;
   apiKey: string;
@@ -36,6 +38,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   shortcut: DEFAULT_SHORTCUT,
   translate: {
+    triggerMode: 'delayed',
+    delayMs: 1000,
     provider: 'volcengine',
     apiBaseUrl: 'https://api.deepseek.com/v1',
     apiKey: '',
@@ -95,6 +99,11 @@ export function loadSettings(): AppSettings {
       translate: {
         ...DEFAULT_SETTINGS.translate,
         ...rawTranslate,
+        triggerMode: rawTranslate.triggerMode === 'instant' || rawTranslate.triggerMode === 'manual'
+          ? rawTranslate.triggerMode : 'delayed',
+        delayMs: typeof rawTranslate.delayMs === 'number' && Number.isInteger(rawTranslate.delayMs)
+          && rawTranslate.delayMs > 0 && rawTranslate.delayMs <= 2147483647
+          ? rawTranslate.delayMs : DEFAULT_SETTINGS.translate.delayMs,
         provider,
       },
       ocr: {

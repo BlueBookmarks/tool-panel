@@ -8,6 +8,7 @@ import {
   Languages,
   Loader2,
   Moon,
+  Puzzle,
   RefreshCw,
   RotateCcw,
   ScanText,
@@ -15,6 +16,11 @@ import {
   Sun,
 } from 'lucide-react';
 import type { ToolProps } from '../../core/registry';
+import { PluginManager } from '../../plugins/PluginManager';
+import { ToolIcon } from '../../core/ToolIcon';
+import { AutostartSwitch } from './AutostartSwitch';
+import { PluginFrame } from '../../plugins/PluginView';
+import { usePlugins } from '../../plugins/catalog';
 import { DEFAULT_SHORTCUT, type OcrProvider, type TranslateProvider } from '../../core/settings';
 import {
   checkLocalOcrSupport,
@@ -23,10 +29,8 @@ import {
   type LocalOcrSupport,
 } from '../../core/tauri';
 
-type SettingsTabId = 'general' | 'translate' | 'ocr';
-
 interface SettingsTab {
-  id: SettingsTabId;
+  id: string;
   label: string;
   icon: typeof Sliders;
 }
@@ -36,6 +40,7 @@ interface SettingsTab {
  */
 const SETTINGS_TABS: SettingsTab[] = [
   { id: 'general', label: '通用', icon: Sliders },
+  { id: 'plugins', label: '插件', icon: Puzzle },
   { id: 'translate', label: '翻译', icon: Languages },
   { id: 'ocr', label: 'OCR 识图', icon: ScanText },
 ];
@@ -107,14 +112,20 @@ function formatShortcutDisplay(shortcut: string): string {
 export function SettingsTool({
   initialInput,
   settings,
+  onBack,
   onUpdateSettings,
   onRefreshApps,
   appCount = 0,
   everythingAvailable,
 }: ToolProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(() =>
-    SETTINGS_TABS.some((t) => t.id === initialInput) ? (initialInput as SettingsTabId) : 'general',
-  );
+  const { plugins } = usePlugins();
+  const configurable = plugins.filter(plugin => plugin.enabled && plugin.manifest.settingsPage);
+  const tabs = [...SETTINGS_TABS, ...configurable.map(({ manifest, iconDataUrl }) => ({
+    id: 'plugin:' + manifest.id, label: manifest.name, icon: iconDataUrl,
+  }))];
+  const [selectedTab, setActiveTab] = useState(initialInput);
+  const activeTab = tabs.some(tab => tab.id === selectedTab) ? selectedTab : 'general';
+  const selectedPlugin = configurable.find(plugin => 'plugin:' + plugin.manifest.id === activeTab);
   const [refreshing, setRefreshing] = useState(false);
   const [recording, setRecording] = useState(false);
   const [pendingDouble, setPendingDouble] = useState<DoubleTapKind | null>(null);
@@ -148,9 +159,7 @@ export function SettingsTool({
   }, []);
 
   useEffect(() => {
-    if (SETTINGS_TABS.some((t) => t.id === initialInput)) {
-      setActiveTab(initialInput as SettingsTabId);
-    }
+    setActiveTab(initialInput);
   }, [initialInput]);
 
   useEffect(() => {
@@ -291,14 +300,13 @@ export function SettingsTool({
     <div className="h-full flex min-h-0 text-xs">
       {/* Left vertical tab sidebar */}
       <aside
-        className="w-36 shrink-0 border-r p-2.5 space-y-1"
+        className="w-36 shrink-0 border-r p-2.5 space-y-1 overflow-y-auto"
         style={{
           borderColor: 'var(--border-subtle)',
           background: 'var(--bg-surface)',
         }}
       >
-        {SETTINGS_TABS.map((tab) => {
-          const Icon = tab.icon;
+        {tabs.map((tab) => {
           const active = tab.id === activeTab;
           return (
             <button
@@ -311,7 +319,7 @@ export function SettingsTool({
                 color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
               }}
             >
-              <Icon size={14} />
+              <ToolIcon icon={tab.icon} size={14} />
               <span className="font-medium">{tab.label}</span>
             </button>
           );
@@ -319,9 +327,12 @@ export function SettingsTool({
       </aside>
 
       {/* Right tab panel */}
-      <div className="flex-1 min-w-0 overflow-y-auto p-5">
+      <div className={'flex-1 min-w-0 overflow-y-auto' + (selectedPlugin ? '' : ' p-5')}>
+        {selectedPlugin && <PluginFrame key={selectedPlugin.revision} plugin={selectedPlugin} theme={settings.theme} onBack={onBack} />}
+        {activeTab === 'plugins' && <PluginManager onOpenSettings={id => setActiveTab('plugin:' + id)} />}
         {activeTab === 'general' && (
           <div className="space-y-6 max-w-lg">
+            <AutostartSwitch />
             <section className="space-y-2.5">
               <div className="font-medium text-sm">外观主题</div>
               <div className="flex items-center gap-2">
@@ -464,6 +475,32 @@ export function SettingsTool({
 
         {activeTab === 'translate' && (
           <div className="space-y-5 max-w-lg">
+            <fieldset className="space-y-2">
+              <legend className="font-medium text-sm">翻译触发方式</legend>
+              <div className="flex flex-wrap gap-3">
+                {([['instant', '即时翻译'], ['manual', '不主动翻译'], ['delayed', '自定义延迟']] as const).map(([mode, label]) => (
+                  <label key={mode} className="flex items-center gap-1.5 cursor-pointer">
+                    <input type="radio" name="translation-trigger" checked={settings.translate.triggerMode === mode}
+                      onChange={() => onUpdateSettings({ ...settings, translate: { ...settings.translate, triggerMode: mode } })} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {settings.translate.triggerMode === 'delayed' && (
+                <label className="flex items-center gap-2">停止输入后等待
+                  <input type="number" min={1} max={2147483647} step={1} required defaultValue={settings.translate.delayMs}
+                    onChange={e => {
+                      if (e.currentTarget.validity.valid) {
+                        onUpdateSettings({ ...settings, translate: { ...settings.translate, delayMs: e.currentTarget.valueAsNumber } });
+                      }
+                    }}
+                    onBlur={e => { e.currentTarget.value = String(settings.translate.delayMs); }}
+                    className="w-24 rounded-md border px-2 py-1"
+                    style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)' }} />
+                  毫秒
+                </label>
+              )}
+            </fieldset>
             {/* Engine selector */}
             <section className="space-y-2">
               <div className="font-medium text-sm">默认翻译引擎</div>

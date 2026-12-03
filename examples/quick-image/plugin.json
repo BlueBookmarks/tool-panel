@@ -1,0 +1,18 @@
+{
+  "id": "quick-image",
+  "name": "快速生图",
+  "version": "1.0.4",
+  "icon": "icon.svg",
+  "apiVersion": 1,
+  "main": "index.html",
+  "settingsPage": "settings.html",
+  "features": [{
+    "id": "generate",
+    "name": "快速生图",
+    "keywords": ["生图", "文生图", "图生图", "绘图", "image"],
+    "inputs": [
+      { "type": "image" },
+      { "type": "files", "extensions": ["png", "jpg", "jpeg", "webp"] }
+    ]
+  }]
+}

@@ -31,6 +31,23 @@ code {
   font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .panel-page-enter {
+    animation: panel-page-enter 150ms ease-out;
+  }
+
+  @keyframes panel-page-enter {
+    from {
+      opacity: 0.4;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

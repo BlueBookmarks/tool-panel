@@ -1,11 +1,15 @@
 {
   "name": "tools-panel",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "package:app": "tauri build --bundles nsis && node scripts/archive-app.mjs",
+    "package:quick-image": "node scripts/package-plugin-pages.mjs quick-image",
+    "package:color-studio": "node scripts/package-plugin-pages.mjs color-studio",
+    "package:text-tools": "node scripts/package-plugin.mjs examples/text-tools plugin.json index.html main.js",
     "preview": "vite preview",
     "tauri": "tauri"
   },

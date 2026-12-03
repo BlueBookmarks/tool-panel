@@ -8,6 +8,7 @@ pub struct ClipboardSnapshot {
     /// "none" | "imageFiles" | "imageBitmap" | "text"
     pub kind: String,
     pub image_paths: Vec<String>,
+    pub file_paths: Vec<String>,
     pub text: Option<String>,
 }
 
@@ -48,6 +49,7 @@ mod win {
                     unchanged: true,
                     kind: "none".to_string(),
                     image_paths: Vec::new(),
+                    file_paths: Vec::new(),
                     text: None,
                 };
             }
@@ -62,6 +64,7 @@ mod win {
                     unchanged: false,
                     kind: "none".to_string(),
                     image_paths: Vec::new(),
+                    file_paths: Vec::new(),
                     text: None,
                 };
             }
@@ -72,6 +75,7 @@ mod win {
                     unchanged: false,
                     kind: "none".to_string(),
                     image_paths: Vec::new(),
+                    file_paths: Vec::new(),
                     text: None,
                 };
             }
@@ -89,17 +93,19 @@ mod win {
                                 let mut buf = vec![0u16; (len + 1) as usize];
                                 DragQueryFileW(hdrop, i, buf.as_mut_ptr(), len + 1);
                                 let p = String::from_utf16_lossy(&buf[..len as usize]);
-                                if is_supported_image_path(&p) && std::path::Path::new(&p).is_file() {
+                                if std::path::Path::new(&p).is_file() {
                                     paths.push(p);
                                 }
                             }
                         }
                         if !paths.is_empty() {
+                            let image_paths: Vec<_> = paths.iter().filter(|p| is_supported_image_path(p)).cloned().collect();
                             return ClipboardSnapshot {
                                 seq,
                                 unchanged: false,
-                                kind: "imageFiles".to_string(),
-                                image_paths: paths,
+                                kind: if image_paths.is_empty() { "files" } else { "imageFiles" }.to_string(),
+                                image_paths,
+                                file_paths: paths,
                                 text: None,
                             };
                         }
@@ -112,6 +118,7 @@ mod win {
                         unchanged: false,
                         kind: "imageBitmap".to_string(),
                         image_paths: Vec::new(),
+                        file_paths: Vec::new(),
                         text: None,
                     };
                 }
@@ -135,6 +142,7 @@ mod win {
                                     unchanged: false,
                                     kind: "text".to_string(),
                                     image_paths: Vec::new(),
+                                    file_paths: Vec::new(),
                                     text: Some(text),
                                 };
                             }
@@ -147,6 +155,7 @@ mod win {
                     unchanged: false,
                     kind: "none".to_string(),
                     image_paths: Vec::new(),
+                    file_paths: Vec::new(),
                     text: None,
                 }
             })();
@@ -237,6 +246,7 @@ pub fn peek_clipboard(since_seq: Option<u32>) -> ClipboardSnapshot {
             unchanged: false,
             kind: "none".to_string(),
             image_paths: Vec::new(),
+            file_paths: Vec::new(),
             text: None,
         }
     }

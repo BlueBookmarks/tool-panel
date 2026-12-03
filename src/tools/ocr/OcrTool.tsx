@@ -283,7 +283,7 @@ export function OcrTool({
 
   const handleSendToTranslate = () => {
     if (!text.trim()) return;
-    onOpenTool?.('translate', '', { text: text.trim(), autoRun: true });
+    onOpenTool?.('translate', '', { text: text.trim() });
   };
 
   const openOcrSettings = () => {

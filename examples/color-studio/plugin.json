@@ -1,0 +1,12 @@
+{
+  "id": "color-studio",
+  "name": "色卡与配色",
+  "version": "1.0.1",
+  "apiVersion": 1,
+  "icon": "icon.svg",
+  "main": "index.html",
+  "features": [
+    { "id": "palette", "name": "色卡配色", "keywords": ["颜色", "组合", "配色手册", "palette", "hex", "rgb"], "inputs": [{ "type": "text", "prefix": "#" }] },
+    { "id": "picker", "name": "屏幕取色", "pickColorOnLaunch": true, "keywords": ["取色器", "吸管", "拾色器", "pick", "eyedropper"] }
+  ]
+}

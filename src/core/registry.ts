@@ -1,21 +1,25 @@
 import type { ComponentType } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { DisplayIcon } from './ToolIcon';
 import { pinyin } from 'pinyin-pro';
 import type { AppSettings } from './settings';
+import type { PluginEntry } from '../plugins/catalog';
 
 export interface ToolPayload {
+  filePaths?: string[];
+  clipboardSeq?: number;
   text?: string;
   imagePaths?: string[];
   clipboardImage?: boolean;
-  autoRun?: boolean;
 }
 
 export interface ToolProps {
+  external?: PluginEntry;
   initialInput: string;
   initialPayload?: ToolPayload;
   settings: AppSettings;
   onUpdateSettings: (next: AppSettings) => void;
   onBack: () => void;
+  onOpenPluginSettings?: () => Promise<void>;
   onOpenTool?: (toolId: string, initialInput?: string, payload?: ToolPayload) => void;
   onRefreshApps?: () => Promise<void>;
   appCount?: number;
@@ -23,11 +27,12 @@ export interface ToolProps {
 }
 
 export interface ToolPlugin {
+  external?: PluginEntry;
   id: string;
   name: string;
   subtitle: string;
   keywords: string[];
-  icon: LucideIcon;
+  icon: DisplayIcon;
   matchInput?: (query: string) => boolean;
   /** Optional for launcher-mode commands such as global search */
   component?: ComponentType<ToolProps>;
